@@ -75,6 +75,7 @@ public sealed class LoginService(
     {
         var email = request.Email.Trim();
         var user = await dbContext.Users.AsNoTracking()
+            .Include(user => user.UserRole)
             .SingleOrDefaultAsync(user => user.Email == email, cancellationToken);
 
         var validPassword = BCrypt.Net.BCrypt.Verify(request.Password, user?.Password ?? DummyHash);
@@ -91,7 +92,8 @@ public sealed class LoginService(
             claims:
             [
                 new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
-                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+                new Claim("role_name", user.UserRole.RoleName)
             ],
             expires: expiresAt.UtcDateTime,
             signingCredentials: new SigningCredentials(

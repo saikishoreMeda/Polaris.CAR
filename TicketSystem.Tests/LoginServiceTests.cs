@@ -54,6 +54,7 @@ public sealed class LoginServiceTests
             ClockSkew = TimeSpan.Zero
         }, out _);
         Assert.Equal(account.Id.ToString(), principal.FindFirst(JwtRegisteredClaimNames.Sub)?.Value);
+        Assert.Equal(RegistrationRoles.Initiator, principal.FindFirst("role_name")?.Value);
     }
 
     [Fact]

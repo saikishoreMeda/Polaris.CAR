@@ -1,4 +1,5 @@
 @TicketSystem_HostAddress = http://localhost:5002
+@accessToken = YOUR_ACCESS_TOKEN
 
 GET {{TicketSystem_HostAddress}}/weatherforecast/
 Accept: application/json
@@ -27,4 +28,46 @@ Content-Type: application/json
 
 ### Get your account (replace the ID and token)
 GET {{TicketSystem_HostAddress}}/api/login/users/1
-Authorization: Bearer YOUR_ACCESS_TOKEN
+Authorization: Bearer {{accessToken}}
+
+### List incidents (all for Owner or Approver; otherwise only your own)
+GET {{TicketSystem_HostAddress}}/api/Incident
+Authorization: Bearer {{accessToken}}
+
+### Get an incident (creator, Owner, or Approver)
+GET {{TicketSystem_HostAddress}}/api/Incident/1
+Authorization: Bearer {{accessToken}}
+
+### Create an incident
+POST {{TicketSystem_HostAddress}}/api/Incident
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "title": "Incorrect part received",
+  "description": "A delivered part did not match the order.",
+  "severity": "Medium",
+  "partNumber": "PART-123",
+  "status": "Open"
+}
+
+### Replace incident details (omitted optional fields become null)
+PUT {{TicketSystem_HostAddress}}/api/Incident/1
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "title": "Incorrect part received",
+  "description": "A delivered part did not match the order.",
+  "severity": "High",
+  "partNumber": "PART-123",
+  "status": "Under review"
+}
+
+### Get audit history, including after deletion
+GET {{TicketSystem_HostAddress}}/api/Incident/1/audit
+Authorization: Bearer {{accessToken}}
+
+### Delete an incident (Owner only)
+DELETE {{TicketSystem_HostAddress}}/api/Incident/1
+Authorization: Bearer {{accessToken}}
