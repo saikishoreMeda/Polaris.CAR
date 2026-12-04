@@ -1,0 +1,30 @@
+@TicketSystem_HostAddress = http://localhost:5002
+
+GET {{TicketSystem_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
+
+### Register (role: Initiator, Owner, or Approver)
+POST {{TicketSystem_HostAddress}}/api/login/register
+Content-Type: application/json
+
+{
+  "name": "Example User",
+  "email": "user@example.test",
+  "password": "example-password",
+  "role": "Initiator"
+}
+
+### Log in
+POST {{TicketSystem_HostAddress}}/api/login
+Content-Type: application/json
+
+{
+  "email": "user@example.test",
+  "password": "example-password"
+}
+
+### Get your account (replace the ID and token)
+GET {{TicketSystem_HostAddress}}/api/login/users/1
+Authorization: Bearer YOUR_ACCESS_TOKEN
