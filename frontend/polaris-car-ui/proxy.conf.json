@@ -1,0 +1,1 @@
+{"/api/**":{"target":"https://localhost:7074","secure":true},"/auth/**":{"target":"https://localhost:7074","secure":true}}

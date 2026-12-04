@@ -1,0 +1,5 @@
+USE [master];
+GO
+IF DB_ID(N'PolarisCARDB') IS NULL
+    CREATE DATABASE [PolarisCARDB];
+GO
