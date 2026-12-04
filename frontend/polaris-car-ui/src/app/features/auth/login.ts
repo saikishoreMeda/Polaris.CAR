@@ -50,7 +50,15 @@ export class Login {
         this.session.user.set(user);
         void this.router.navigateByUrl('/dashboard');
       },
-      error: (error: { status?: number }) => this.error.set(error.status === 401 ? 'Invalid sign-in credentials.' : apiError(error, 'Sign-in failed. Check that the API is running.')),
+      error: (error: { status?: number }) => {
+        if (error.status === 401) {
+          this.error.set('Invalid sign-in credentials. Use a Polaris account.');
+        } else if (error.status === 502 || error.status === 503 || error.status === 504) {
+          this.error.set('The development proxy could not connect to the API. Check its HTTPS certificate and port.');
+        } else {
+          this.error.set(apiError(error, 'Sign-in failed. Check the API response.'));
+        }
+      },
     });
   }
 }
