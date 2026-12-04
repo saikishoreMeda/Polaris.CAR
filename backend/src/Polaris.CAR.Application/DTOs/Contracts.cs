@@ -35,10 +35,10 @@ public sealed record UpdateCarRequest(
     string? OwnerId,
     string? ApproverId,
     DateOnly? DueDate,
-    string? ContainmentAction,
-    string? RootCause,
-    string? CorrectiveActionPlan,
-    string? VerificationNotes,
+    [StringLength(4000)] string? ContainmentAction,
+    [StringLength(4000)] string? RootCause,
+    [StringLength(4000)] string? CorrectiveActionPlan,
+    [StringLength(4000)] string? VerificationNotes,
     [Required, RegularExpression("^[A-Za-z0-9+/]{11}=$")] string RowVersion);
 
 public sealed record CarResponse(
@@ -56,10 +56,10 @@ public sealed record CarResponse(
     string? OwnerId,
     string? ApproverId,
     DateOnly? DueDate,
-    string? ContainmentAction,
-    string? RootCause,
-    string? CorrectiveActionPlan,
-    string? VerificationNotes,
+    [StringLength(4000)] string? ContainmentAction,
+    [StringLength(4000)] string? RootCause,
+    [StringLength(4000)] string? CorrectiveActionPlan,
+    [StringLength(4000)] string? VerificationNotes,
     string? CancellationComment,
     DateTimeOffset CreatedAt,
     string CreatedBy,
@@ -97,7 +97,7 @@ public sealed record CarFilterRequest(
 public sealed record CarTransitionRequest(
     CarStatus TargetStatus,
     [Required, RegularExpression("^[A-Za-z0-9+/]{11}=$")] string RowVersion,
-    string? Comment);
+    [StringLength(4000)] string? Comment);
 
 public sealed record AllowedTransitionResponse(
     CarStatus TargetStatus,
@@ -107,7 +107,7 @@ public sealed record AllowedTransitionResponse(
 public sealed record ReassignCarRequest(
     string OwnerId,
     [Required, RegularExpression("^[A-Za-z0-9+/]{11}=$")] string RowVersion,
-    string? Comment);
+    [StringLength(4000)] string? Comment);
 
 public sealed record CarHistoryResponse(
     Guid Id,
@@ -117,7 +117,7 @@ public sealed record CarHistoryResponse(
     string? Field,
     string? OldValue,
     string? NewValue,
-    string? Comment);
+    [StringLength(4000)] string? Comment);
 
 public sealed record CarAttachmentResponse(
     Guid Id,
@@ -142,3 +142,5 @@ public sealed record PagedResponse<T>(
     int PageSize,
     int TotalCount);
 
+
+public sealed record CarUserOption(string Id, string DisplayName, IReadOnlyList<string> Roles);

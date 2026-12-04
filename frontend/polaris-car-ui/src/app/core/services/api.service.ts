@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, of, throwError } from 'rxjs';
+import { HttpClient, HttpErrorResponse, HttpEventType, HttpParams, HttpResponse } from '@angular/common/http';
+import { filter, map, Observable, of, switchMap, tap, throwError } from 'rxjs';
 import * as C from '../models/contracts';
 import { environment } from '../../../environments/environment';
 import { mockCars } from './mock-data';
@@ -14,7 +14,24 @@ export class ApiService {
 
   login(body: C.LoginRequest): Observable<C.LoginResponse> {
     return this.mock ? of({ userId: 'demo', displayName: 'Demo operator', roles: ['Car.Initiator'] })
-      : this.http.post<C.LoginResponse>(this.base + '/auth/login', body, { withCredentials: true });
+      : this.write<C.LoginResponse>('POST', '/auth/login', body);
+  }
+
+  session() { return this.get<C.LoginResponse>('/auth/session'); }
+  logout() { return this.mock ? of(undefined) : this.write<void>('POST', '/auth/logout'); }
+  assignees() {
+    if (!this.mock) return this.get<C.CarUserOption[]>(this.cars + '/assignees');
+    const roles = new Map<string, Set<string>>();
+    for (const car of mockCars) {
+      for (const [id, role] of [[car.ownerId, 'Car.Owner'], [car.approverId, 'Car.Approver']] as const) {
+        if (id) {
+          const found = roles.get(id) ?? new Set<string>();
+          found.add(role);
+          roles.set(id, found);
+        }
+      }
+    }
+    return of([...roles].map(([id, values]) => ({ id, displayName: id, roles: [...values] })));
   }
 
   list(filter: C.CarFilterRequest = {}): Observable<C.PagedResponse<C.CarListResponse>> {
@@ -75,10 +92,22 @@ export class ApiService {
   attachments(id: string) {
     return this.mock ? of<C.CarAttachmentResponse[]>([]) : this.get<C.CarAttachmentResponse[]>(this.path(id) + '/attachments');
   }
-  upload(id: string, file: File) {
+  upload(id: string, file: File, onProgress: (percentage: number) => void) {
     const body = new FormData();
     body.append('file', file);
-    return this.write<C.CarAttachmentResponse>('POST', this.path(id) + '/attachments', body);
+    if (this.mock) return this.pending<C.CarAttachmentResponse>();
+    return this.get<{ token: string }>('/auth/csrf').pipe(switchMap(({ token }) =>
+      this.http.post<C.CarAttachmentResponse>(this.base + this.path(id) + '/attachments', body, {
+        withCredentials: true, headers: { 'X-XSRF-TOKEN': token }, observe: 'events', reportProgress: true,
+      }).pipe(
+        tap(event => {
+          if (event.type === HttpEventType.UploadProgress && event.total) {
+            onProgress(Math.min(100, Math.round(event.loaded * 100 / event.total)));
+          }
+        }),
+        filter((event): event is HttpResponse<C.CarAttachmentResponse> => event.type === HttpEventType.Response),
+        map(response => response.body!),
+      )));
   }
   download(id: string, attachmentId: string) {
     return this.mock ? this.pending<Blob>() : this.http.get(this.base + this.attachmentPath(id, attachmentId), { responseType: 'blob', withCredentials: true });
@@ -88,9 +117,13 @@ export class ApiService {
   private path(id: string) { return this.cars + '/' + encodeURIComponent(id); }
   private attachmentPath(id: string, attachmentId: string) { return this.path(id) + '/attachments/' + encodeURIComponent(attachmentId); }
   private get<T>(path: string, params?: HttpParams) { return this.http.get<T>(this.base + path, { params, withCredentials: true }); }
-  private pending<T>() { return throwError(() => new Error('This operation is scheduled for Phase 2.')) as Observable<T>; }
+  private pending<T>() { return throwError(() => new Error('This action requires a connected API.')) as Observable<T>; }
   private write<T>(method: string, path: string, body?: object) {
-    return this.mock ? this.pending<T>() : this.http.request<T>(method, this.base + path, { body, withCredentials: true });
+    if (this.mock) return this.pending<T>();
+    return this.get<{ token: string }>('/auth/csrf').pipe(switchMap(({ token }) =>
+      this.http.request<T>(method, this.base + path, {
+        body, withCredentials: true, headers: { 'X-XSRF-TOKEN': token },
+      })));
   }
 }
 
@@ -106,4 +139,13 @@ function counts<T extends string>(values: readonly T[], field: 'status' | 'sever
 function listRow(car: C.CarResponse): C.CarListResponse {
   const { id, carNumber, title, severity, status, plant, ownerId, approverId, dueDate, createdAt } = car;
   return { id, carNumber, title, severity, status, plant, ownerId, approverId, dueDate, createdAt };
+}
+
+
+export function apiError(error: unknown, fallback: string): string {
+  if (!(error instanceof HttpErrorResponse)) return fallback;
+  if (error.status === 401) return 'Your session ended. Sign in again.';
+  if (error.status === 429) return 'Too many attempts. Wait a minute and try again.';
+  const errors = error.error?.errors as Record<string, string[]> | undefined;
+  return (errors && Object.values(errors).flat().join(' ')) || error.error?.title || fallback;
 }

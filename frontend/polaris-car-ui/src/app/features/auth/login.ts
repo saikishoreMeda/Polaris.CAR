@@ -1,8 +1,9 @@
 import { Component, inject, signal } from '@angular/core';
+import { finalize } from 'rxjs';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { ApiService } from '../../core/services/api.service';
+import { ApiService, apiError } from '../../core/services/api.service';
 import { SessionService } from '../../core/services/session.service';
 import { ErrorMessage } from '../../shared/components/ui';
 
@@ -18,7 +19,7 @@ import { ErrorMessage } from '../../shared/components/ui';
         <label>Password <input formControlName="password" type="password" autocomplete="current-password" required></label>
         @if (form.controls.password.touched && form.controls.password.invalid) { <car-error message="Enter a password." /> }
         @if (error()) { <car-error [message]="error()" /> }
-        <button mat-flat-button type="submit">Sign in</button>
+        <button mat-flat-button type="submit" [disabled]="busy()">{{ busy() ? 'Signing in…' : 'Sign in' }}</button>
       </form>
       @if (api.mock) { <button mat-button type="button" (click)="preview()">Open demo workspace</button> }
     </section>
@@ -29,6 +30,7 @@ export class Login {
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
   protected readonly error = signal('');
+  protected readonly busy = signal(false);
   protected readonly form = inject(FormBuilder).nonNullable.group({
     usernameOrEmail: ['', Validators.required], password: ['', Validators.required],
   });
@@ -41,12 +43,14 @@ export class Login {
   }
   private signIn(credentials: { usernameOrEmail: string; password: string }) {
     this.error.set('');
-    this.api.login(credentials).subscribe({
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.api.login(credentials).pipe(finalize(() => this.busy.set(false))).subscribe({
       next: user => {
         this.session.user.set(user);
         void this.router.navigateByUrl('/dashboard');
       },
-      error: () => this.error.set('Sign-in is unavailable in Phase 1 API mode.'),
+      error: (error: { status?: number }) => this.error.set(error.status === 401 ? 'Invalid sign-in credentials.' : apiError(error, 'Sign-in failed. Check that the API is running.')),
     });
   }
 }

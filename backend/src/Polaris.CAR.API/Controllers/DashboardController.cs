@@ -1,16 +1,14 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Polaris.CAR.Application.DTOs;
+using Polaris.CAR.Application.Interfaces;
 
 namespace Polaris.CAR.API.Controllers;
 
 [ApiController]
 [Route("api/v1/dashboard")]
-[ProducesResponseType<ProblemDetails>(501)]
-public sealed class DashboardController : ControllerBase
+public sealed class DashboardController(IDashboardService service) : ControllerBase
 {
     [HttpGet("summary")]
-    [ProducesResponseType<DashboardSummaryResponse>(200)]
-    public ActionResult<DashboardSummaryResponse> Summary() =>
-        Problem(title: "This operation is scheduled for Phase 2.", statusCode: 501);
+    public async Task<ActionResult<DashboardSummaryResponse>> Summary(CancellationToken ct) =>
+        await service.SummaryAsync(ct);
 }

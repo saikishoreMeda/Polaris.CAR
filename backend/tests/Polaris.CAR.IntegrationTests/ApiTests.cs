@@ -1,3 +1,6 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.TestHost;
 using System.Net;
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -5,7 +8,7 @@ namespace Polaris.CAR.IntegrationTests;
 
 public class ApiTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
-    private readonly HttpClient client = factory.CreateClient(new()
+    private readonly HttpClient client = factory.WithWebHostBuilder(host => host.ConfigureTestServices(services => services.AddDataProtection().UseEphemeralDataProtectionProvider())).CreateClient(new()
     {
         BaseAddress = new Uri("https://localhost"),
         AllowAutoRedirect = false
@@ -31,12 +34,12 @@ public class ApiTests(WebApplicationFactory<Program> factory) : IClassFixture<We
     }
 
     [Fact]
-    public async Task LoginReturnsNotImplemented()
+    public async Task LoginRequiresCsrfToken()
     {
         using var body = new StringContent("""{"usernameOrEmail":"demo","password":"example"}""", System.Text.Encoding.UTF8, "application/json");
         var response = await client.PostAsync("/auth/login", body);
-        Assert.Equal(HttpStatusCode.NotImplemented, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 # Polaris CAR
 
-Phase 1 foundation for the Corrective Action Request hackathon. The Angular demo uses the supplied synthetic records. The API exposes the versioned contracts, authorization boundary, and health endpoint. CAR operations and sign-in are slated for Phase 2.
+Phase 2 implements core CAR functionality with .NET 10, Angular 22, and SQL Server. Start with the development setup guide to apply the schema and provision synthetic users.
 
 ## Quick start
 
@@ -14,7 +14,7 @@ npm ci
 npm start
 ```
 
-Open http://localhost:4200 and select **Open demo workspace**. For API mode use `npm start -- --configuration api-local` and trust the backend HTTPS development certificate in Node.
+Open http://localhost:4200 and sign in with a seeded synthetic user. The default start command uses the local API proxy. Use `npm start -- --configuration development` to preview the mock dataset.
 
 Start the API from the repository root in a separate terminal.
 
@@ -34,4 +34,3 @@ npm test -- --watch=false
 ```
 
 See [architecture](docs/ARCHITECTURE.md), [API contracts](docs/API-CONTRACTS.md), [database design](docs/DATABASE-DESIGN.md), [implementation status](docs/IMPLEMENTATION-STATUS.md), [team allocation](docs/TEAM-ALLOCATION.md), and [Phase 2 tasks](docs/PHASE-2-TASKS.md).
-

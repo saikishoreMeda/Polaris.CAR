@@ -1,26 +1,22 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Polaris.CAR.Application.DTOs;
+using Polaris.CAR.Application.Interfaces;
 
 namespace Polaris.CAR.API.Controllers;
 
 [ApiController]
 [Route("api/v1/cars/{id:guid}")]
-[ProducesResponseType<ProblemDetails>(501)]
-public sealed class CarWorkflowController : ControllerBase
+public sealed class CarWorkflowController(ICarWorkflowService service) : ControllerBase
 {
     [HttpPost("transitions")]
-    [ProducesResponseType<CarResponse>(200)]
-    public ActionResult<CarResponse> Transition(Guid id, [FromBody] CarTransitionRequest request) =>
-        Problem(title: "This operation is scheduled for Phase 2.", statusCode: 501);
+    public async Task<ActionResult<CarResponse>> Transition(Guid id, CarTransitionRequest request, CancellationToken ct) =>
+        await service.TransitionAsync(id, request, ct);
 
     [HttpGet("allowed-transitions")]
-    [ProducesResponseType<IReadOnlyList<AllowedTransitionResponse>>(200)]
-    public ActionResult<IReadOnlyList<AllowedTransitionResponse>> Allowed(Guid id) =>
-        Problem(title: "This operation is scheduled for Phase 2.", statusCode: 501);
+    public async Task<ActionResult<IReadOnlyList<AllowedTransitionResponse>>> Allowed(Guid id, CancellationToken ct) =>
+        Ok(await service.AllowedAsync(id, ct));
 
     [HttpPost("reassign")]
-    [ProducesResponseType<CarResponse>(200)]
-    public ActionResult<CarResponse> Reassign(Guid id, [FromBody] ReassignCarRequest request) =>
-        Problem(title: "This operation is scheduled for Phase 2.", statusCode: 501);
+    public async Task<ActionResult<CarResponse>> Reassign(Guid id, ReassignCarRequest request, CancellationToken ct) =>
+        await service.ReassignAsync(id, request, ct);
 }

@@ -22,6 +22,7 @@ public static class DevelopmentSeed
         var users = services.GetRequiredService<UserManager<ApplicationUser>>();
         var roles = services.GetRequiredService<RoleManager<IdentityRole>>();
         var db = services.GetRequiredService<ApplicationDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
 
         foreach (var role in CarRoles.All)
             if (!await roles.RoleExistsAsync(role))
@@ -70,6 +71,7 @@ public static class DevelopmentSeed
             });
         }
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     private static List<string[]> ReadRows(string path)
@@ -85,7 +87,7 @@ public static class DevelopmentSeed
         while (!csv.EndOfData)
         {
             var row = csv.ReadFields();
-            if (row is null || row.Length != header.Length || row[0].Length == 0 ||
+            if (row is null || row.Length != header.Length || !IsDemoNumber(row[0]) ||
                 row[8].Length == 0 || row[8..11].Any(value => value.Length > 0 && !value.EndsWith("@acme.test", StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidDataException("Invalid synthetic CAR row.");
             rows.Add(row);
@@ -94,6 +96,10 @@ public static class DevelopmentSeed
             throw new InvalidDataException("Duplicate CAR number in demo CSV.");
         return rows;
     }
+
+    private static bool IsDemoNumber(string value) =>
+        System.Text.RegularExpressions.Regex.IsMatch(value, @"^CAR-[0-9]{4}-[0-9]{4}\z") &&
+        int.Parse(value.AsSpan(9), CultureInfo.InvariantCulture) is > 0 and < 1001;
 
     private static string? Optional(string value) => value.Length == 0 ? null : value;
     private static DateTimeOffset ParseUtc(string value) =>

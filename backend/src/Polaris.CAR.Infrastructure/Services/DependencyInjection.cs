@@ -15,11 +15,24 @@ public static class DependencyInjection
         services.AddDbContext<ApplicationDbContext>(options =>
             options.UseSqlServer(config.GetConnectionString("Polaris")));
         services.AddScoped<IApplicationDbContext>(provider => provider.GetRequiredService<ApplicationDbContext>());
-        services.AddIdentity<ApplicationUser, IdentityRole>()
+        services.AddScoped<FileStorage.PrivateAttachmentStore>();
+        services.AddScoped<CarOperations>();
+        services.AddScoped<ICarService>(scope => scope.GetRequiredService<CarOperations>());
+        services.AddScoped<ICarWorkflowService>(scope => scope.GetRequiredService<CarOperations>());
+        services.AddScoped<IAuditService>(scope => scope.GetRequiredService<CarOperations>());
+        services.AddScoped<IAttachmentService>(scope => scope.GetRequiredService<CarOperations>());
+        services.AddScoped<IDashboardService>(scope => scope.GetRequiredService<CarOperations>());
+        services.AddScoped<ICarDirectoryService>(scope => scope.GetRequiredService<CarOperations>());
+        services.AddIdentity<ApplicationUser, IdentityRole>(options => options.User.RequireUniqueEmail = true)
             .AddEntityFrameworkStores<ApplicationDbContext>();
         services.ConfigureApplicationCookie(options =>
         {
             options.Cookie.Name = "__Host-PolarisCAR";
+            options.Cookie.Path = "/";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = Microsoft.AspNetCore.Http.SameSiteMode.Lax;
+            options.ExpireTimeSpan = TimeSpan.FromHours(8);
+            options.SlidingExpiration = false;
             options.Cookie.SecurePolicy = Microsoft.AspNetCore.Http.CookieSecurePolicy.Always;
             options.Events.OnRedirectToLogin = context =>
             {

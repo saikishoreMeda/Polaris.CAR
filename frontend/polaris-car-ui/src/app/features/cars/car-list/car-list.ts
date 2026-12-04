@@ -5,9 +5,9 @@ import { RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, Subject, switchMap } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
-import { CarListResponse, CarSeverityValues, CarStatusValues, PagedResponse } from '../../../core/models/contracts';
-import { ApiService, isOverdue } from '../../../core/services/api.service';
-import { mockCars } from '../../../core/services/mock-data';
+import { CarListResponse, CarUserOption, CarSeverityValues, CarStatusValues, PagedResponse } from '../../../core/models/contracts';
+import { ApiService, apiError, isOverdue } from '../../../core/services/api.service';
+
 import { Badge, Breadcrumb, EmptyState, ErrorMessage, LoadingIndicator } from '../../../shared/components/ui';
 
 @Component({ imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatPaginatorModule, Badge, Breadcrumb, EmptyState, ErrorMessage, LoadingIndicator], template: `
@@ -18,8 +18,9 @@ import { Badge, Breadcrumb, EmptyState, ErrorMessage, LoadingIndicator } from '.
       <label>Search <input formControlName="search" placeholder="Number, title or part"></label>
       <label>Status <select formControlName="status"><option value="">All statuses</option>@for (value of statuses; track value) { <option [value]="value">{{ value.replace(regex, '$1 $2') }}</option> }</select></label>
       <label>Severity <select formControlName="severity"><option value="">All severities</option>@for (value of severities; track value) { <option [value]="value">{{ value }}</option> }</select></label>
-      <label>Owner <input formControlName="ownerId" list="owner-options" placeholder="Owner ID"></label>
-      <datalist id="owner-options">@for (owner of owners; track owner) { <option [value]="owner"></option> }</datalist>
+      <label>Owner <select formControlName="ownerId"><option value="">All owners</option>@for (owner of owners(); track owner.id) { <option [value]="owner.id">{{ owner.displayName }}</option> }</select></label>
+      <label>Plant <input formControlName="plant"></label>
+      <label>Overdue <select formControlName="overdue"><option [ngValue]="null">All CARs</option><option [ngValue]="true">Overdue</option><option [ngValue]="false">Not overdue</option></select></label>
       <label>Due from <input type="date" formControlName="dueFrom"></label>
       <label>Due through <input type="date" formControlName="dueTo"></label>
       <label>Sort by <select formControlName="sortBy"><option value="dueDate">Due date</option><option value="createdAt">Created date</option></select></label>
@@ -33,7 +34,7 @@ import { Badge, Breadcrumb, EmptyState, ErrorMessage, LoadingIndicator } from '.
           <thead><tr><th scope="col">CAR number</th><th scope="col">Title</th><th scope="col">Severity</th><th scope="col">Status</th><th scope="col">Owner</th><th scope="col">Approver</th><th scope="col">Due date</th></tr></thead>
           <tbody>
             @for (car of page.items; track car.id) {
-              <tr><td><a [routerLink]="['/cars', car.id]">{{ car.carNumber }}</a></td><td>{{ car.title }}</td><td><car-badge [value]="car.severity" /></td><td><car-badge [value]="car.status" /></td><td>{{ car.ownerId || 'Unassigned' }}</td><td>{{ car.approverId || 'Unassigned' }}</td><td [class.overdue]="overdue(car)">{{ car.dueDate || '—' }}</td></tr>
+              <tr><td><a [routerLink]="['/cars', car.id]">{{ car.carNumber }}</a></td><td>{{ car.title }}</td><td><car-badge [value]="car.severity" /></td><td><car-badge [value]="car.status" /></td><td>{{ display(car.ownerId) }}</td><td>{{ display(car.approverId) }}</td><td [class.overdue]="overdue(car)">{{ car.dueDate || '—' }}</td></tr>
             }
           </tbody>
         </table></div>
@@ -49,27 +50,35 @@ export class CarList {
   protected readonly statuses = CarStatusValues;
   protected readonly severities = CarSeverityValues;
   protected readonly regex = /([a-z])([A-Z])/g;
-  protected readonly owners = this.api.mock ? [...new Set(mockCars.map(car => car.ownerId).filter(Boolean))] : [];
+  protected readonly owners = signal<CarUserOption[]>([]);
   protected readonly result = signal<PagedResponse<CarListResponse> | null>(null);
   protected readonly error = signal('');
   protected readonly filters = inject(FormBuilder).nonNullable.group({
     search: '', status: '' as typeof CarStatusValues[number] | '',
     severity: '' as typeof CarSeverityValues[number] | '',
-    ownerId: '', dueFrom: '', dueTo: '', sortBy: 'dueDate', descending: false,
+    ownerId: '', plant: '', overdue: null as boolean | null, dueFrom: '', dueTo: '', sortBy: 'dueDate', descending: false,
   });
   private applied = this.filters.getRawValue();
 
   constructor() {
+    const destroy = inject(DestroyRef);
+    this.api.assignees().pipe(takeUntilDestroyed(destroy)).subscribe({
+      next: users => this.owners.set(users),
+      error: error => this.error.set(apiError(error, 'The assignee directory could not load.')),
+    });
     this.query.pipe(startWith({ page: 1, pageSize: 10 }), switchMap(paging => {
       const filter = this.applied;
       this.error.set('');
       return this.api.list({
         ...filter, status: filter.status || null, severity: filter.severity || null, ...paging,
-      }).pipe(map(value => ({ value, error: '' })), catchError(() => of({ value: null, error: 'CARs could not load.' })));
+      }).pipe(map(value => ({ value, error: '' })), catchError(error => of({ value: null, error: apiError(error, 'CARs could not load.') })));
     }), takeUntilDestroyed(inject(DestroyRef))).subscribe(({ value, error }) => {
       this.result.set(value);
       this.error.set(error);
     });
+  }
+  display(id?: string | null) {
+    return this.owners().find(user => user.id === id)?.displayName ?? id ?? 'Unassigned';
   }
   protected readonly overdue = isOverdue;
   apply() {
@@ -81,5 +90,3 @@ export class CarList {
     this.query.next({ page: event.pageIndex + 1, pageSize: event.pageSize });
   }
 }
-
-

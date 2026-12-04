@@ -12,3 +12,4 @@
 *.pem
 appsettings.Local.json
 
+**/.private-attachments/

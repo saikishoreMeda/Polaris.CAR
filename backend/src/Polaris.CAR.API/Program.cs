@@ -1,3 +1,5 @@
+using Polaris.CAR.API.Filters;
+using System.Threading.RateLimiting;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using Polaris.CAR.Application.Interfaces;
@@ -9,9 +11,25 @@ using Polaris.CAR.Infrastructure.SeedData;
 
 var seed = args is ["--seed-demo"];
 var builder = WebApplication.CreateBuilder(seed ? [] : args);
-builder.Services.AddControllers().AddJsonOptions(options =>
+builder.Services.AddControllers(options => options.Filters.AddService<CsrfValidationFilter>()).AddJsonOptions(options =>
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
+builder.Services.AddScoped<CsrfValidationFilter>();
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<CarOperationExceptionHandler>();
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-XSRF-TOKEN";
+    options.Cookie.Name = "__Host-PolarisCSRF";
+    options.Cookie.Path = "/";
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+});
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("sign-in", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+});
 builder.Services.AddExceptionHandler<CarConcurrencyExceptionHandler>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHealthChecks();
@@ -45,6 +63,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 app.UseCors();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
@@ -52,5 +71,3 @@ app.MapHealthChecks("/health").AllowAnonymous();
 app.Run();
 
 public partial class Program;
-
-

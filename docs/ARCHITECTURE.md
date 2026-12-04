@@ -11,7 +11,6 @@ Polaris CAR is a local modular monolith with one Angular SPA, one ASP.NET Core A
 | UnitTests | Domain rules | Domain |
 | IntegrationTests | In-process Web API | API |
 
-The SPA switches between mock services through Angular's development configuration and the same-origin API through a local proxy. Mock sessions exist only in browser memory. Phase 2 will add authenticated sessions and server-side record and transition policies. Cookie-authenticated writes will require an antiforgery token before they are enabled.
+The SPA switches between mock services through Angular's development configuration and the same-origin API through a local proxy. Mock sessions exist only in browser memory. Identity authenticates sessions with secure cookies. The API validates an antiforgery token on writes and checks ownership and workflow permissions before changing records.
 
-Use private local file storage on an encrypted disk for Phase 2 attachment processing. Store metadata and soft-delete state in SQL Server. Reserve the outbox for transactional enqueue, separate delivery retries, and reminder deduplication. Liveness stays independent of database availability. Database readiness and Application Insights integration are Phase 2 work.
-
+Use private local file storage on an encrypted disk for attachment processing. Store metadata and soft-delete state in SQL Server. Reserve the outbox for transactional enqueue, separate delivery retries, and reminder deduplication. Liveness stays independent of database availability. Database readiness and Application Insights integration are future work.

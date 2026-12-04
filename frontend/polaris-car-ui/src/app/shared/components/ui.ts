@@ -1,3 +1,4 @@
+import { FormsModule } from '@angular/forms';
 import { Component, inject, input } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
@@ -42,6 +43,7 @@ export class WorkflowStepper {
     <ol class="timeline">
       @for (entry of entries(); track entry.id) {
         <li><strong>{{ entry.eventType }}</strong><br>{{ entry.actorId }} · {{ entry.occurredAt | date:'medium':'UTC' }} UTC
+          @if (entry.field) { <p>{{ entry.field }}: {{ entry.oldValue ?? '—' }} → {{ entry.newValue ?? '—' }}</p> }
           @if (entry.comment) { <p>{{ entry.comment }}</p> }
         </li>
       }
@@ -50,17 +52,18 @@ export class WorkflowStepper {
 ` })
 export class AuditTimeline { readonly entries = input.required<CarHistoryResponse[]>(); }
 
-@Component({ selector: 'car-upload', template: '<label>Evidence file <input type="file" disabled></label><span class="muted"> Upload opens in Phase 2.</span>' })
-export class FileUpload {}
-
-@Component({ imports: [MatDialogModule, MatButtonModule], template: `
-  <h2 mat-dialog-title>{{ title }}</h2>
-  <mat-dialog-content>
-    <label>Reason <textarea disabled></textarea></label>
-    <p>Workflow changes are scheduled for Phase 2.</p>
-  </mat-dialog-content>
-  <mat-dialog-actions align="end"><button mat-button mat-dialog-close>Dismiss</button><button mat-flat-button disabled>Confirm</button></mat-dialog-actions>
+@Component({ imports: [MatDialogModule, MatButtonModule, FormsModule], template: `
+  <h2 mat-dialog-title>{{ data.title }}</h2>
+  @if (data.requiresComment) {
+    <mat-dialog-content><label>Reason <textarea [(ngModel)]="comment" required maxlength="4000"></textarea></label></mat-dialog-content>
+  }
+  <mat-dialog-actions align="end">
+    <button mat-button mat-dialog-close>Cancel</button>
+    <button mat-flat-button [disabled]="data.requiresComment && !comment.trim()"
+      [mat-dialog-close]="data.requiresComment ? comment.trim() : true">Confirm</button>
+  </mat-dialog-actions>
 ` })
-export class ConfirmationDialog { readonly title = inject<{ title: string }>(MAT_DIALOG_DATA).title; }
-
-
+export class ConfirmationDialog {
+  readonly data = inject<{ title: string; requiresComment?: boolean }>(MAT_DIALOG_DATA);
+  comment = '';
+}

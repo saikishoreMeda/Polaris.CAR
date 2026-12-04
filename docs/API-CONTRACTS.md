@@ -1,6 +1,6 @@
 # API contracts
 
-Use camelCase JSON properties, GUID identifiers, string enums, ISO 8601 UTC timestamps, and `YYYY-MM-DD` due dates. For mutations that require concurrency, pass the last Base64 SQL Server row version read from the CAR. Swagger describes the intended success types. Phase 1 operation stubs return HTTP 501 for valid requests that pass authorization. Invalid binding can return 400. Anonymous protected requests receive 401 and authenticated users without a CAR role receive 403.
+Use camelCase JSON properties, GUID identifiers, string enums, ISO 8601 UTC timestamps, and `YYYY-MM-DD` due dates. For mutations that require concurrency, pass the last Base64 SQL Server row version read from the CAR. Swagger describes the success types. Invalid binding can return 400. Anonymous protected requests receive 401 and authenticated users without a CAR role receive 403.
 
 | Method | Route | Request | Intended success |
 | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ Sign-in body
 {"usernameOrEmail":"initiator-a@acme.test","password":"<local demo password>"}
 ```
 
-Proposed login response, with the authenticated session in an HTTPS cookie
+Login response, with the authenticated session in an HTTPS cookie
 
 ```json
 {"userId":"synthetic-user-id","displayName":"Demo initiator","roles":["Car.Initiator"]}
@@ -55,13 +55,6 @@ GET /api/v1/cars?status=Open&severity=High&sortBy=dueDate&page=1&pageSize=10
 ```json
 {"items":[],"page":1,"pageSize":10,"totalCount":0}
 ```
-
-Current placeholder response
-
-```json
-{"title":"This operation is scheduled for Phase 2.","status":501}
-```
-
 
 ## Additional payload examples
 
@@ -135,3 +128,11 @@ Dashboard summary on an empty database
 
 In the mock dashboard, active excludes drafts and terminal states. Overdue means a due date earlier than today in UTC and excludes Closed and Cancelled, matching the mock list predicate.
 
+
+## Authentication in Phase 2
+
+Fetch `GET /auth/csrf` with cookies enabled before sending a write. It returns `{"token":"..."}`; send that token in the `X-XSRF-TOKEN` header. Sign in with `POST /auth/login`. The API sets the HTTPS session cookie and returns the user profile and roles. Fetch another CSRF token for writes after signing in because the token is tied to the current identity. `GET /auth/session` restores a signed-in profile on browser reload. `POST /auth/logout` requires the current token and clears the cookie.
+
+`GET /api/v1/cars/assignees` returns objects with `id`, `displayName`, and `roles`. The owner picker accepts `Car.Owner` or `Car.Approver` and the approver picker requires `Car.Approver`.
+
+A stale row version or an illegal transition returns HTTP 409. A missing required field or reason returns 400. Permission failures return 403, and an absent CAR or attachment returns 404. List sorting accepts `dueDate` and `createdAt`. The server breaks sorting ties by CAR ID.

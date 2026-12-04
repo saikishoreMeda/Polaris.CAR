@@ -166,3 +166,4 @@ export interface PagedResponse<T> {
   totalCount: number;
 }
 
+export interface CarUserOption { id: string; displayName: string; roles: string[]; }
